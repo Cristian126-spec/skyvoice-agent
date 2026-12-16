@@ -67,8 +67,9 @@ pip install pyinstaller
 pyinstaller --noconfirm --windowed --name SkyVoiceAgent main.py
 ```
 
-O usa el workflow de GitHub Actions incluido (`.github/workflows/build.yml`)
-para generar ejecutables de Windows, macOS y Linux desde la pestaña Actions.
+El zip descargable incluye además un workflow de GitHub Actions
+(`.github/workflows/build.yml`) que puedes subir a tu repositorio para
+generar ejecutables de Windows, macOS y Linux desde la pestaña Actions.
 
 ## 🤖 Proveedores compatibles
 
