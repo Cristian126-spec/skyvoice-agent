@@ -35,6 +35,9 @@ jobs:
           Start-Sleep 15
           if ($app.HasExited) { Write-Error "El .exe se cerro solo"; exit 1 }
           taskkill /PID $app.Id /T /F
+      - name: Probar crear_exe.bat
+        shell: cmd
+        run: call crear_exe.bat < nul
       - uses: actions/upload-artifact@v7
         with:
           name: SkyVoiceAgent-windows
