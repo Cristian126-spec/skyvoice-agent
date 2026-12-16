@@ -245,13 +245,17 @@ class SkyVoiceApp:
                 elif kind == "overlay":
                     x, y, text = payload
                     self.overlay.show(x, y, text)
+                elif kind == "overlay_hide":
+                    self.overlay.hide()
+                    self.root.update_idletasks()
+                    payload.set()
                 elif kind == "task_text":
                     self.task_entry.delete(0, "end")
                     self.task_entry.insert(0, payload)
                 elif kind == "finished":
                     self.run_button.configure(state="normal")
                     self.stop_button.configure(state="disabled")
-                    self.mic_button.configure(text="🎤 Hablar")
+                    self.mic_button.configure(text="🎤 Hablar", state="normal")
         except queue.Empty:
             pass
         self.root.after(120, self._poll_events)
@@ -470,6 +474,13 @@ class SkyVoiceApp:
                     if not approved:
                         self.events.put(("log", "⏹ Acción cancelada por ti."))
                         return
+                # La marca queda encima del punto y se tragaria el clic: quitarla antes.
+                hidden = threading.Event()
+                self.events.put(("overlay_hide", hidden))
+                hidden.wait(timeout=2)
+                time.sleep(0.15)
+                if self.stop_event.is_set():
+                    return
                 result = execute_action(action, screen_w, screen_h)
                 history.append(result)
                 time.sleep(self.config.step_delay())

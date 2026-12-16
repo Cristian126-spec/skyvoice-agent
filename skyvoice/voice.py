@@ -1,6 +1,7 @@
 """Grabación de micrófono para hablarle al agente (control por voz)."""
 from __future__ import annotations
 
+import os
 import tempfile
 import threading
 import wave
@@ -47,7 +48,9 @@ class VoiceRecorder:
             audio = b"".join(self._frames)
         if len(audio) < SAMPLE_RATE // 2:  # menos de ~0.25 s
             raise RuntimeError("La grabación fue demasiado corta. Habla un poco más.")
-        tmp = Path(tempfile.mkstemp(prefix="skyvoice-", suffix=".wav")[1])
+        fd, name = tempfile.mkstemp(prefix="skyvoice-", suffix=".wav")
+        os.close(fd)
+        tmp = Path(name)
         with wave.open(str(tmp), "wb") as wav:
             wav.setnchannels(1)
             wav.setsampwidth(2)

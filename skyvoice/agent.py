@@ -204,7 +204,7 @@ class AIClient:
         payload = {
             "model": model,
             "temperature": 0.1,
-            "max_tokens": 500,
+            "max_tokens": 4096,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system},
@@ -233,8 +233,7 @@ class AIClient:
                 {"inline_data": {"mime_type": "image/jpeg", "data": screenshot_b64}},
             ]}],
             "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 500,
+                "maxOutputTokens": 4096,
                 "responseMimeType": "application/json",
             },
         }
@@ -246,8 +245,7 @@ class AIClient:
     def _anthropic_vision(self, model, system, user_text, screenshot_b64) -> str:
         payload = {
             "model": model,
-            "max_tokens": 500,
-            "temperature": 0.1,
+            "max_tokens": 4096,
             "system": system,
             "messages": [{"role": "user", "content": [
                 {"type": "image", "source": {
@@ -281,7 +279,6 @@ class AIClient:
                 {"inline_data": {"mime_type": "audio/wav",
                                  "data": _b64.b64encode(audio_path.read_bytes()).decode()}},
             ]}],
-            "generationConfig": {"temperature": 0},
         }
         data = self._request(
             "POST", f"{self.base_url}/models/{model}:generateContent", payload)

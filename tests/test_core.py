@@ -116,11 +116,11 @@ class TestMultiProvider(unittest.TestCase):
 
     def test_config_models_per_provider(self):
         cfg = AppConfig(provider="gemini")
-        self.assertEqual(cfg.active_model(), "gemini-2.5-flash")
+        self.assertEqual(cfg.active_model(), "gemini-3.5-flash-lite")
         cfg.models["gemini"] = "mi-modelo"
         self.assertEqual(cfg.active_model(), "mi-modelo")
         cfg.speed = "max"
-        self.assertEqual(cfg.active_model(), "gemini-2.5-pro")
+        self.assertEqual(cfg.active_model(), "gemini-3.8-flash")
 
     def test_client_requires_key_except_local(self):
         from skyvoice.agent import AIClient

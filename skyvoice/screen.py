@@ -42,6 +42,16 @@ def _pyautogui():
     return pyautogui
 
 
+def _type_text(gui, text: str) -> None:
+    """pyautogui.write omite tildes, enie y signos de apertura; pynput si los escribe."""
+    from pynput.keyboard import Controller  # type: ignore
+    keyboard = Controller()
+    for char in text:
+        gui.failSafeCheck()   # la esquina sigue funcionando como freno
+        keyboard.type(char)
+        time.sleep(0.05)
+
+
 def execute_action(action: AgentAction, screen_w: int, screen_h: int) -> str:
     """Ejecuta una acción y devuelve una descripción para el historial."""
     if action.is_final:
@@ -64,7 +74,7 @@ def execute_action(action: AgentAction, screen_w: int, screen_h: int) -> str:
     elif action.action == "right_click" and point:
         gui.rightClick(*point)
     elif action.action == "type":
-        gui.write(action.text, interval=0.01)
+        _type_text(gui, action.text)
     elif action.action == "key" and action.keys:
         gui.press(action.keys[0])
     elif action.action == "hotkey" and action.keys:
