@@ -8,6 +8,7 @@ en tiempo de ejecución, desde el llavero del sistema.
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import re
 import urllib.error
@@ -42,38 +43,99 @@ class AgentAction:
 
 
 def parse_action(content: str) -> AgentAction:
-    """Extrae la acción JSON de la respuesta del modelo, con tolerancia a texto extra."""
-    if not content:
-        raise ValueError("El modelo devolvió una respuesta vacía.")
-    match = re.search(r"\{.*\}", content, flags=re.DOTALL)
-    if not match:
-        raise ValueError(f"El modelo no devolvió JSON válido: {content[:200]}")
-    data = json.loads(match.group(0))
+    """Valida estrictamente la respuesta del modelo antes de permitir acciones locales."""
+    if not content or len(content) > 16000:
+        raise ValueError("La respuesta del modelo está vacía o supera el límite permitido.")
+
+    decoder = json.JSONDecoder()
+    data = None
+    for offset, char in enumerate(content):
+        if char == "{":
+            try:
+                data, _ = decoder.raw_decode(content[offset:])
+                break
+            except json.JSONDecodeError:
+                continue
+    if not isinstance(data, dict):
+        raise ValueError("El modelo no devolvió un objeto JSON válido.")
+
     action = str(data.get("action", "")).strip().lower()
     if action not in VALID_ACTIONS:
         raise ValueError(f"Acción no permitida: {action!r}")
 
-    def _coord(value):
+    def number(value, name: str, default=None):
         if value is None:
+            return default
+        if isinstance(value, bool):
+            raise ValueError(f"Valor inválido para {name}.")
+        try:
+            result = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Valor inválido para {name}.") from exc
+        if not math.isfinite(result):
+            raise ValueError(f"Valor no finito para {name}.")
+        return result
+
+    def coord(value, name: str):
+        result = number(value, name)
+        if result is None:
             return None
-        number = float(value)
-        return max(0.0, min(1000.0, number))
+        return max(0.0, min(1000.0, result))
+
+    x = coord(data.get("x"), "x")
+    y = coord(data.get("y"), "y")
+    if action in {"click", "double_click", "right_click", "move"} and (x is None or y is None):
+        raise ValueError(f"La acción {action} necesita coordenadas x e y.")
+
+    text = data.get("text", "")
+    if not isinstance(text, str) or len(text) > 2000:
+        raise ValueError("El texto de la acción no es válido o supera 2000 caracteres.")
+    if action == "type" and not text:
+        raise ValueError("La acción type necesita texto.")
 
     keys = data.get("keys") or []
     if isinstance(keys, str):
         keys = [k.strip() for k in keys.split("+") if k.strip()]
+    if not isinstance(keys, list) or len(keys) > 4:
+        raise ValueError("La lista de teclas no es válida.")
+    normalized_keys = [str(k).strip().lower() for k in keys]
+    if any(not k or len(k) > 32 or not re.fullmatch(r"[a-z0-9_]+", k) for k in normalized_keys):
+        raise ValueError("La combinación contiene una tecla no válida.")
+    if action == "key" and len(normalized_keys) != 1:
+        raise ValueError("La acción key necesita exactamente una tecla.")
+    if action == "hotkey" and len(normalized_keys) < 2:
+        raise ValueError("La acción hotkey necesita al menos dos teclas.")
+
+    scroll = number(data.get("scroll_amount", 0), "scroll_amount", 0)
+    wait = number(data.get("wait_seconds", 1), "wait_seconds", 1)
     return AgentAction(
         action=action,
-        explanation=str(data.get("explanation", "")).strip(),
-        x=_coord(data.get("x")),
-        y=_coord(data.get("y")),
-        text=str(data.get("text", "")),
-        keys=[str(k).lower() for k in keys],
-        scroll_amount=int(data.get("scroll_amount", 0) or 0),
-        wait_seconds=max(0.0, min(10.0, float(data.get("wait_seconds", 1) or 1))),
+        explanation=str(data.get("explanation", "")).strip()[:500],
+        x=x,
+        y=y,
+        text=text,
+        keys=normalized_keys,
+        scroll_amount=max(-1000, min(1000, int(scroll))),
+        wait_seconds=max(0.0, min(10.0, wait)),
         raw=data,
     )
 
+
+HIGH_RISK_TERMS = re.compile(
+    r"\b(delete|remove|erase|send|submit|publish|post|pay|purchase|buy|checkout|"
+    r"transfer|format|reset|close account|borrar|eliminar|suprimir|enviar|mandar|"
+    r"publicar|pagar|comprar|transferir|formatear|restablecer|cerrar cuenta|"
+    r"vaciar papelera|confirmar compra)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def requires_confirmation(action: AgentAction, task: str = "") -> bool:
+    """Las acciones de teclado y las operaciones potencialmente irreversibles siempre se confirman."""
+    if action.action in {"type", "key", "hotkey", "right_click", "double_click"}:
+        return True
+    context = " ".join((task, action.explanation, action.text))
+    return bool(HIGH_RISK_TERMS.search(context))
 
 def to_screen_coords(x1000: float, y1000: float, width: int, height: int) -> tuple[int, int]:
     """Convierte coordenadas 0-1000 del modelo a píxeles reales de pantalla."""
@@ -204,7 +266,7 @@ class AIClient:
         payload = {
             "model": model,
             "temperature": 0.1,
-            "max_tokens": 500,
+            "max_tokens": 4096,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system},
@@ -233,8 +295,7 @@ class AIClient:
                 {"inline_data": {"mime_type": "image/jpeg", "data": screenshot_b64}},
             ]}],
             "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 500,
+                "maxOutputTokens": 4096,
                 "responseMimeType": "application/json",
             },
         }
@@ -246,8 +307,7 @@ class AIClient:
     def _anthropic_vision(self, model, system, user_text, screenshot_b64) -> str:
         payload = {
             "model": model,
-            "max_tokens": 500,
-            "temperature": 0.1,
+            "max_tokens": 4096,
             "system": system,
             "messages": [{"role": "user", "content": [
                 {"type": "image", "source": {
@@ -281,7 +341,6 @@ class AIClient:
                 {"inline_data": {"mime_type": "audio/wav",
                                  "data": _b64.b64encode(audio_path.read_bytes()).decode()}},
             ]}],
-            "generationConfig": {"temperature": 0},
         }
         data = self._request(
             "POST", f"{self.base_url}/models/{model}:generateContent", payload)

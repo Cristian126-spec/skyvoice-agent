@@ -60,16 +60,13 @@ chmod +x install.sh run.sh
 > a tu terminal/Python en Ajustes → Privacidad y seguridad, o el agente no
 > podrá ver la pantalla ni hacer clic.
 
-También puedes compilar un ejecutable con PyInstaller:
+### Crear el ejecutable de Windows (.exe)
 
-```bash
-pip install pyinstaller
-pyinstaller --noconfirm --windowed --name SkyVoiceAgent main.py
-```
+Haz doble clic en `crear_exe.bat` (necesita Python instalado). El resultado queda en
+`dist\SkyVoiceAgent.exe` y funciona sin Python.
 
-El zip descargable incluye además un workflow de GitHub Actions
-(`.github/workflows/build.yml`) que puedes subir a tu repositorio para
-generar ejecutables de Windows, macOS y Linux desde la pestaña Actions.
+GitHub también lo compila solo (`.github/workflows/build.yml`): abre la pestaña
+**Actions**, entra en la última ejecución y descarga `SkyVoiceAgent-windows`.
 
 ## 🤖 Proveedores compatibles
 

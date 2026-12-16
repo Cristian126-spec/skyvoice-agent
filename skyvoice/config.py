@@ -24,7 +24,7 @@ class AppConfig:
     models_max: dict = field(default_factory=dict)   # proveedor -> modelo máxima
     mode: str = "execute"                    # "execute" | "guide"
     speed: str = "standard"                  # "standard" | "max"
-    confirm_each_action: bool = False
+    confirm_each_action: bool = True
     max_steps: int = 25
     personal_instructions: str = ""
 

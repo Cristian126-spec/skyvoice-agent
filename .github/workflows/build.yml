@@ -1,0 +1,44 @@
+name: Compilar ejecutable de Windows
+
+on:
+  push:
+    branches: [main, arreglos-windows]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -v
+      - name: Comprobar voz, tildes y clics en Windows
+        run: python tests/windows_check.py
+      - name: Compilar
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name SkyVoiceAgent --collect-submodules pynput --collect-submodules keyring.backends --copy-metadata keyring main.py
+      - name: Probar el .exe
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\SkyVoiceAgent.exe -ArgumentList "--selftest","dist\prueba.txt" -PassThru -Wait
+          Get-Content dist\prueba.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $app = Start-Process dist\SkyVoiceAgent.exe -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) { Write-Error "El .exe se cerro solo"; exit 1 }
+          taskkill /PID $app.Id /T /F
+      - name: Probar crear_exe.bat
+        shell: cmd
+        run: call crear_exe.bat < nul
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SkyVoiceAgent-windows
+          path: dist/SkyVoiceAgent.exe

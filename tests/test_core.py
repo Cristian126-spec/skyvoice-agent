@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from skyvoice import security
-from skyvoice.agent import parse_action, to_screen_coords
+from skyvoice.agent import AgentAction, parse_action, requires_confirmation, to_screen_coords
 from skyvoice.config import AppConfig, load_config, save_config
 
 
@@ -31,6 +31,33 @@ class TestParseAction(unittest.TestCase):
     def test_hotkey_string(self):
         a = parse_action('{"action":"hotkey","keys":"ctrl+s","explanation":"Guardar"}')
         self.assertEqual(a.keys, ["ctrl", "s"])
+
+
+    def test_rejects_pointer_action_without_coordinates(self):
+        with self.assertRaises(ValueError):
+            parse_action('{"action":"click","explanation":"clic"}')
+
+    def test_rejects_non_finite_coordinates(self):
+        with self.assertRaises(ValueError):
+            parse_action('{"action":"click","x":NaN,"y":20}')
+
+    def test_clamps_scroll_and_wait(self):
+        a = parse_action('{"action":"scroll","scroll_amount":99999,"wait_seconds":99}')
+        self.assertEqual(a.scroll_amount, 1000)
+        self.assertEqual(a.wait_seconds, 10.0)
+
+    def test_rejects_oversized_text(self):
+        with self.assertRaises(ValueError):
+            parse_action('{"action":"type","text":"' + ("x" * 2001) + '"}')
+
+    def test_sensitive_keyboard_actions_always_need_confirmation(self):
+        self.assertTrue(requires_confirmation(AgentAction("hotkey", keys=["ctrl", "s"])))
+        self.assertTrue(requires_confirmation(AgentAction("type", text="hola")))
+
+    def test_irreversible_click_needs_confirmation(self):
+        action = AgentAction("click", explanation="Pulso el botón Enviar")
+        self.assertTrue(requires_confirmation(action, "envía el correo"))
+        self.assertFalse(requires_confirmation(AgentAction("click", explanation="Abrir menú"), "abre menú"))
 
 
 class TestCoords(unittest.TestCase):
@@ -116,11 +143,11 @@ class TestMultiProvider(unittest.TestCase):
 
     def test_config_models_per_provider(self):
         cfg = AppConfig(provider="gemini")
-        self.assertEqual(cfg.active_model(), "gemini-2.5-flash")
+        self.assertEqual(cfg.active_model(), "gemini-3.5-flash-lite")
         cfg.models["gemini"] = "mi-modelo"
         self.assertEqual(cfg.active_model(), "mi-modelo")
         cfg.speed = "max"
-        self.assertEqual(cfg.active_model(), "gemini-2.5-pro")
+        self.assertEqual(cfg.active_model(), "gemini-3.8-flash")
 
     def test_client_requires_key_except_local(self):
         from skyvoice.agent import AIClient
