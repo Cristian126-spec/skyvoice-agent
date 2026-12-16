@@ -1,0 +1,8 @@
+# Dependencias de SkyVoice Agent (ninguna contiene claves)
+keyring>=24.0        # guarda TU api key en el llavero seguro del sistema
+mss>=9.0             # captura de pantalla rápida
+Pillow>=10.0         # redimensiona/comprime la captura
+pyautogui>=0.9.54    # mueve el cursor, hace clic y escribe
+pynput>=1.7          # atajos globales Ctrl+Espacio y Esc x2
+sounddevice>=0.4.6   # micrófono para el control por voz
+numpy>=1.26          # requerido por sounddevice
