@@ -122,10 +122,10 @@ def parse_action(content: str) -> AgentAction:
 
 
 HIGH_RISK_TERMS = re.compile(
-    r"\\b(delete|remove|erase|send|submit|publish|post|pay|purchase|buy|checkout|"
+    r"\b(delete|remove|erase|send|submit|publish|post|pay|purchase|buy|checkout|"
     r"transfer|format|reset|close account|borrar|eliminar|suprimir|enviar|mandar|"
     r"publicar|pagar|comprar|transferir|formatear|restablecer|cerrar cuenta|"
-    r"vaciar papelera|confirmar compra)\\b",
+    r"vaciar papelera|confirmar compra)\b",
     flags=re.IGNORECASE,
 )
 
