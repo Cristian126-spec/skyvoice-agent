@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import security
-from .agent import AgentAction, AIClient
+from .agent import AgentAction, AIClient, requires_confirmation
 from .providers import PROVIDERS, TRANSCRIPTION_FALLBACK, get_provider
 from .config import AppConfig, load_config, save_config
 from .screen import capture_screenshot, execute_action
@@ -469,7 +469,7 @@ class SkyVoiceApp:
                         time.sleep(0.25)
                     continue
 
-                if self.config.confirm_each_action:
+                if self.config.confirm_each_action or requires_confirmation(action, task):
                     approved = self._confirm(action)
                     if not approved:
                         self.events.put(("log", "⏹ Acción cancelada por ti."))
