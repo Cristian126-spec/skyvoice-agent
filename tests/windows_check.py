@@ -93,6 +93,7 @@ def check_click() -> bool:
 
     gui.SkyVoiceApp._client = lambda self, provider_id=None: FakeModel()
     app = gui.SkyVoiceApp(root)
+    app.confirm_var.set(False)
     app.task_entry.insert(0, "prueba")
     root.after(1000, app._run_task)
     root.after(8000, root.destroy)
